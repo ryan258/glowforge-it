@@ -61,7 +61,8 @@ class WorkflowOptions:
 
     @property
     def suppress_border(self):
-        return self.svg_operations or self.jig is not None
+        # Trim keeps placement in its SVG, like operations and jig; a border would make trim a no-op.
+        return self.svg_operations or self.jig is not None or self.trim
 
     def record(self):
         return {'version': PROFILE_VERSION, **asdict(self)}

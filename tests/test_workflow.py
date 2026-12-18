@@ -172,13 +172,14 @@ def test_cli_recipe_workflow(tmp_path, capsys):
     assert data['items'][0]['artifacts']['workflow'].endswith('_workflow.json')
 
 
-def test_trim_keeps_intentional_border(tmp_path):
-    src = tmp_path / 'border.png'
-    Image.new('L', (20, 30), 255).save(src)
-    result = run_batch([str(src)], str(tmp_path / 'out'), workflow=WorkflowOptions(trim=True), quiet=True)
+def test_trim_drops_default_border(tmp_path):
+    # Without --no-border, trim must still crop to the artwork, not to a burned edge.
+    src = source(tmp_path)
+    settings = ProcessingSettings(contrast=1, sharpen_radius=0)
+    result = run_batch([str(src)], str(tmp_path / 'out'), workflow=WorkflowOptions(trim=True), settings=settings, quiet=True)
     assert result
-    assert Image.open(result.items[0].output_path).size == (20, 30)
-    assert result.items[0].workflow_summary['mask']['bounds_px'] == [0, 0, 20, 30]
+    assert result.items[0].workflow_summary['mask']['bounds_px'] == [20, 10, 50, 30]
+    assert Image.open(result.items[0].output_path).size == (30, 20)
 
 
 def test_preview_does_not_change_engraving_and_revision_changes(tmp_path):

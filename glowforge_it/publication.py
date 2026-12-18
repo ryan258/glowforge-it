@@ -293,9 +293,16 @@ def _recovery_actions(record, journal):
         current_hash, backup_hash, staged_hash = map(_current_hash, (destination, backup, staged))
         state = record['state']
         if state == 'committed':
-            _require_committed_artifact(item, current_hash, journal)
-            action = 'cleanup_committed'
-        elif current_hash == old_hash:
+            # The new generation won; later edits or deletions of it are the owner's, so they
+            # never block cleanup. Keep any backup whose artifact was touched (the owner may
+            # want the old bytes back) and any leftover that no longer matches its record.
+            touched = current_hash != new_hash
+            keep = [path for path, observed, recorded in ((backup, backup_hash, old_hash), (staged, staged_hash, new_hash))
+                    if observed is not None and (observed != recorded or (path == backup and touched))]
+            actions.append({**item, 'action': 'cleanup_committed', 'keep': keep, 'observed_sha256': current_hash,
+                            'observed_backup_sha256': backup_hash, 'observed_staged_sha256': staged_hash})
+            continue
+        if current_hash == old_hash:
             action = 'unchanged'
         elif state == 'restored' or current_hash not in (None, new_hash):
             raise _recovery_error(f"Recovery refused: '{destination}' changed after interruption.", item, journal)
@@ -307,7 +314,7 @@ def _recovery_actions(record, journal):
                                   item, journal)
         if staged_hash not in (None, new_hash):
             raise _recovery_error(f"Recovery refused: staged bytes changed for '{destination}'.", item, journal)
-        actions.append({**item, 'action': action, 'observed_sha256': current_hash,
+        actions.append({**item, 'action': action, 'keep': [], 'observed_sha256': current_hash,
                         'observed_backup_sha256': backup_hash, 'observed_staged_sha256': staged_hash})
     return actions
 
@@ -368,18 +375,17 @@ def recover_publication(journal_path, *, dry_run=False):
         for item in actions:
             for key in ('backup', 'staged'):
                 path, expected = item.get(key), item[f'observed_{key}_sha256']
-                if path is not None:
+                if path is not None and path not in item['keep']:
                     _check_directory(directory, identity)
                     _require_hash(journal, journal_hash, journal)
-                    if committed:
-                        _require_committed_artifact(item, _current_hash(item['destination']), journal)
                     _require_hash(path, expected, journal)
                     if expected is not None:
                         os.unlink(path)
         _check_directory(directory, identity)
         _require_hash(journal, journal_hash, journal)
         os.unlink(journal)
-        result.update(restored=not committed, cleaned_committed=committed)
+        result.update(restored=not committed, cleaned_committed=committed,
+                      kept=[path for item in actions for path in item['keep']])
         return result
 
 

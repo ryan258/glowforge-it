@@ -390,7 +390,7 @@ def test_committed_cleanup_preserves_a_changed_journal_and_its_backup(tmp_path, 
 
 
 @pytest.mark.parametrize('change', ['remove', 'edit'])
-def test_committed_recovery_preserves_backups_when_a_published_artifact_changes(tmp_path, monkeypatch, change):
+def test_committed_recovery_unblocks_and_keeps_backups_of_changed_artifacts(tmp_path, monkeypatch, change):
     destinations = [tmp_path / name for name in ('first.png', 'second.svg')]
     for destination in destinations:
         destination.write_bytes(b'old')
@@ -414,11 +414,15 @@ def test_committed_recovery_preserves_backups_when_a_published_artifact_changes(
         destinations[1].unlink()
     else:
         destinations[1].write_bytes(b'owner edit')
-    for dry_run in (True, False):
-        with pytest.raises(publication.RecoveryError, match='committed artifact.*missing or changed'):
-            publication.recover_publication(journal, dry_run=dry_run)
-    assert journal.exists()
-    assert [path.read_bytes() for path in backups] == [b'old', b'old']
+    # Owner edits after commit must not block the folder; the touched artifact's old bytes stay.
+    kept_backup = publication._backup_path(str(journal), 1)
+    preview = publication.recover_publication(journal, dry_run=True)
+    assert [a['keep'] for a in preview['actions']] == [[], [kept_backup]] and journal.exists()
+    result = publication.recover_publication(journal)
+    assert result['cleaned_committed'] and result['kept'] == [kept_backup]
+    assert not journal.exists() and publication.pending_publication(tmp_path) is None
+    assert [str(p) for p in tmp_path.glob('.gf-prev-*')] == [kept_backup]
+    assert Path(kept_backup).read_bytes() == b'old' and len(backups) == 2
     assert destinations[0].read_bytes() == b'new'
     if change == 'remove':
         assert not destinations[1].exists()

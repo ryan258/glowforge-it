@@ -315,6 +315,8 @@ def main(argv=None, defaults=None):
                 print('Recovery preview; no files changed.' if args.dry_run else 'Publication recovery completed.')
                 for item in recovery['actions']:
                     print(f"{item['action']}: {item['destination']}")
+                    for path in item['keep']:
+                        print(f"  {'will keep' if args.dry_run else 'kept'} (artifact or file changed since publication): {path}")
             return 0
 
         if args.export_audition is not None:

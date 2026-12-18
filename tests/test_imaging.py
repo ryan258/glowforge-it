@@ -295,3 +295,14 @@ def test_32_bit_grayscale_is_scaled_not_clipped(mode, ramp):
     img = Image.fromarray(ramp, mode=mode)
     burn = (np.asarray(transform_image(img, settings).convert("L")) == 0).mean()
     assert 0.45 < burn < 0.55
+
+
+def test_transparent_margin_does_not_shift_contrast_pivot():
+    # The same opaque artwork must burn the same with or without a transparent margin.
+    settings = ProcessingSettings(no_border=True, render_mode='silhouette', sharpen_radius=0)
+    patch = Image.new('RGBA', (40, 40), (150, 150, 150, 255))
+    framed = Image.new('RGBA', (400, 400), (0, 0, 0, 0))
+    framed.paste(patch, (180, 180))
+    alone = np.asarray(transform_image(patch, settings).convert('L'))
+    inside = np.asarray(transform_image(framed, settings).convert('L'))[180:220, 180:220]
+    assert np.array_equal(alone, inside)

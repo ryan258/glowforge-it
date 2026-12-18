@@ -4,7 +4,7 @@ Takes an open image and returns an image. It never chooses a destination path.
 """
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter, ImageOps
+from PIL import Image, ImageDraw, ImageFilter, ImageOps, ImageStat
 
 from .geometry import circle_cut_bounds, heart_cut_points, resolve_target_dimensions, get_oriented_dimensions, transpose_source_image
 from .contracts import working_memory
@@ -147,8 +147,13 @@ def transform_image(img, settings=None, *, width_in=None, height_in=None, tone_b
     img = Image.fromarray(img_array)
 
     # High Contrast / Levels
-    enhancer = ImageEnhance.Contrast(img)
-    img = enhancer.enhance(s.contrast)
+    # Same blend as ImageEnhance.Contrast, but the pivot is the mean of opaque pixels only:
+    # transparent pixels hold the composited background and would drag the pivot toward it,
+    # so identical artwork would burn darker or lighter depending on its transparent margin.
+    opaque = alpha.point(lambda a: 255 if a else 0) if alpha is not None else None
+    stat = ImageStat.Stat(img, mask=opaque if opaque is not None and opaque.getbbox() else None)
+    pivot = Image.new('L', img.size, int(stat.mean[0] + 0.5))
+    img = Image.blend(pivot, img, s.contrast)
 
     # Unsharp Mask (0 radius or 0 percent means "off")
     if s.sharpen_radius > 0 and s.sharpen_percent > 0:

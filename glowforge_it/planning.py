@@ -235,6 +235,17 @@ def discover_sources(input_path, errors):
     return []
 
 
+def _recorded_runtime(manifest_path):
+    """The manifest's recorded runtime, or {} when it is missing or unreadable."""
+    try:
+        with open(manifest_path, 'r', encoding='utf-8') as f:
+            tool = json.load(f).get('tool')
+        runtime = tool.get('runtime') if isinstance(tool, dict) else None
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return runtime if isinstance(runtime, dict) else {}
+
+
 def estimate_image_memory(source_path, width_in=None, height_in=None, max_pixels=DEFAULT_MAX_PIXELS):
     """Estimate image working buffers, not total process RSS; invalid inputs raise."""
     orig_w, orig_h, target_w, target_h, _ = resolve_oriented_geometry(
@@ -644,9 +655,20 @@ def plan_batch(
                     manifest_path, source,
                     expected_recipe=job_expected_recipe,
                     expected_provenance=expected_provenance,
-                    require_current_engine=True,
                     expected_outputs=[os.path.basename(p) for p in job.destinations if p != manifest_path],
                 )
+                # Skip needs the same engine version. A different build of that version (edited
+                # source, Python or library update) reuses the files with a warning rather than
+                # aborting the batch; --existing overwrite regenerates them.
+                recorded, current = _recorded_runtime(manifest_path), runtime_identity()
+                if valid and recorded.get('engine') != current['engine']:
+                    valid, verification_errors = False, [
+                        f"manifest was made by engine {recorded.get('engine')!r}, this is {current['engine']!r}; "
+                        "rerun with --existing overwrite to regenerate."]
+                elif valid and recorded != current:
+                    job = replace(job, warnings=job.warnings + (
+                        f'{source}: reused output from a different build of this engine (source, Python or '
+                        'library versions changed); rerun with --existing overwrite to regenerate it.',))
                 if not valid:
                     errors.extend(f'{source}: cannot reuse existing job: {error}' for error in verification_errors)
                     continue

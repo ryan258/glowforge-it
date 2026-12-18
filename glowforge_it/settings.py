@@ -21,6 +21,11 @@ RENDER_MODES = ('atkinson', 'silhouette', 'ordered', 'halftone', 'hatch', 'edge'
 MACHINE_BEDS_IN = {
     # Nominal printable areas; leave additional margin in the Glowforge app.
     'performance': (19.5, 11.0),
+    # Pro, Plus and Basic share the ~19.5 x 11 in cutting area (glowforge.com/b/tech-specs/performance).
+    # Pro passthrough material is longer, but this check covers one bed's printable area only.
+    'pro': (19.5, 11.0),
+    'plus': (19.5, 11.0),
+    'basic': (19.5, 11.0),
     'aura': (12.0, 12.0),
     'spark': (8.5, 11.0),
 }

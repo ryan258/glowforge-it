@@ -321,3 +321,32 @@ def test_hidden_files_are_not_discovered_as_sources(tmp_path):
     """macOS `._*` sidecars and leftover `.gf-stage-*` temporaries must not fail or join a batch."""
     outputs = _run_batch(tmp_path, {"a.png": _gray(), ".gf-stage-abcd1234.png": _gray(), "._a.png": _gray()})
     assert len(outputs) == 1 and outputs[0].startswith("a_png_")
+
+
+def test_skip_reuses_other_build_with_warning_but_not_other_version(tmp_path):
+    import json as _json
+    from PIL import Image as _Image
+    from glowforge_it.batch import run_batch
+    from glowforge_it.settings import ProcessingSettings
+    src = tmp_path / 'art.png'
+    _Image.new('L', (10, 10), 255).save(src)
+    settings = ProcessingSettings(manifest=True)
+    first = run_batch([str(src)], str(tmp_path / 'out'), settings, quiet=True)
+    manifest = first.items[0].manifest_path
+    data = _json.loads(open(manifest).read())
+    data['tool']['runtime']['source_sha256'] = '0' * 64  # an edited checkout
+    open(manifest, 'w').write(_json.dumps(data))
+    reused = run_batch([str(src)], str(tmp_path / 'out'), settings, existing='skip', quiet=True)
+    assert reused and reused.items[0].status == 'skipped'
+    assert 'different build' in ' '.join(reused.items[0].warnings or [])
+    data['tool']['runtime']['engine'] = '0.0.1'
+    open(manifest, 'w').write(_json.dumps(data))
+    assert not run_batch([str(src)], str(tmp_path / 'out'), settings, existing='skip', quiet=True)
+
+
+@pytest.mark.parametrize('machine', ['pro', 'plus', 'basic'])
+def test_makerspace_machine_names_use_the_performance_area(machine):
+    from glowforge_it.cli import build_parser
+    from glowforge_it.settings import MACHINE_BEDS_IN
+    assert MACHINE_BEDS_IN[machine] == MACHINE_BEDS_IN['performance']
+    assert build_parser().parse_args(['--machine', machine]).machine == machine

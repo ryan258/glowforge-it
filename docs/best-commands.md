@@ -259,11 +259,11 @@ Creates a single multi-operation SVG containing pocket cuts for a 2 × 3 grid of
 ### 30. Trim empty burn bounds
 
 ```bash
-gf --input input/art.png --no-border --trim --machine performance
+gf --input input/art.png --trim --machine performance
 ```
 
-Crops empty outer burn bounds from the raster while preserving placement in the companion SVG.
+Crops empty outer burn bounds from the raster (omitting the default 1-pixel bitmap border automatically) while preserving placement in the companion SVG.
 
 ## Material and machine check
 
-The CLI can optionally check an approximate nominal bed size with `--machine performance`, `--machine aura`, or `--machine spark`. The Glowforge app may offer less usable area for a specific print step, so treat this as an early warning rather than a guarantee. Confirm dimensions, stock, operations, and machine settings in the app. See the [handbook](handbook.md) and [maker workflow guide](maker-workflow.md) for output behavior and the [roadmap](../roadmap.md) for proposed enhancements.
+The CLI can optionally check an approximate nominal bed size with `--machine performance` (or `pro`, `plus`, `basic`, which share its area), `--machine aura`, or `--machine spark`. The Glowforge app may offer less usable area for a specific print step, so treat this as an early warning rather than a guarantee. Confirm dimensions, stock, operations, and machine settings in the app. See the [handbook](handbook.md) and [maker workflow guide](maker-workflow.md) for output behavior and the [roadmap](../roadmap.md) for proposed enhancements.

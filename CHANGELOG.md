@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased — 0.2.0rc2.dev1]
 
+### December 18 fixes
+
+- Contrast pivots on opaque pixels only. Before, a transparent margin shifted the pivot toward white, so the same artwork burned darker the more transparent canvas surrounded it. Images without transparency render unchanged.
+- `--trim` now omits the default 1-pixel bitmap border, like `--svg-operations` and `--jig`. Before, the burned border made trim a silent no-op unless `--no-border` was also given.
+- `--machine` accepts `pro`, `plus` and `basic`, with the same ~19.5 × 11 in nominal area as `performance`.
+- `--existing skip` reuses manifest-verified output from a different build of the same engine version with a warning. Before, any source edit or Python/library update aborted the whole batch.
+- Recovering a committed journal no longer refuses when you changed or deleted a published artifact afterwards. It removes the journal so the folder unblocks, and keeps (and lists) the backups of touched artifacts. Before, such a folder stayed blocked with no way out.
+
 ### November 16 cleanup
 
 - Folder inputs skip hidden files, so macOS `._*` sidecars and leftover `.gf-stage-*` temporaries no longer fail or join a batch.

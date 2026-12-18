@@ -11,7 +11,7 @@ This is the single planning document: staged work, the uncommitted backlog, open
 
 ## Immediate review closure
 
-The October review closed the initial sample-validation, sidecar, audition-layout, provenance, and direct-export gaps. The November working-tree review focuses on interruption recovery, output integrity, and renderer edge cases. See the [remediation record](docs/review-remediation.md) for dated software evidence. Inspect newly generated artifacts and use the [first-burn checklist](docs/first-burn-checklist.md) to record app and physical results. A distribution license remains an owner decision before public release.
+The October review closed the initial sample-validation, sidecar, audition-layout, provenance, and direct-export gaps. The November review focused on interruption recovery, output integrity, and renderer edge cases. The December 18 review closed five fixes: opaque-pixel contrast pivoting, `--trim` omitting the default 1-pixel bitmap border, `pro`/`plus`/`basic` machine bed aliases, same-version build-drift warnings on `--existing skip`, and committed-journal recovery unblocking folders while preserving backups of touched artifacts. See the [remediation record](docs/review-remediation.md) for dated software evidence. Inspect newly generated artifacts and use the [first-burn checklist](docs/first-burn-checklist.md) to record app and physical results before starting further feature work. A distribution license remains an owner decision before public release.
 
 ## Sequenced Delivery Overview
 
@@ -126,7 +126,7 @@ Every new artifact must participate in dry-run planning, resource limits, existi
 
 ## Open Risks
 
-1. **Batch interruption (E02).** A journal enables explicit per-job recovery after process interruption, while earlier successful jobs remain available. Partial output can be visible until recovery runs. POSIX advisory locking coordinates publication and recovery in the same directory. Keep independent backups for storage loss.
+1. **Batch interruption (E02).** A journal enables explicit per-job recovery after process interruption, while earlier successful jobs remain available. Partial output can be visible until recovery runs; committed-journal recovery unblocks the output directory while preserving backups of any artifacts modified or deleted after commit. POSIX advisory locking coordinates publication and recovery in the same directory. Keep independent backups for storage loss.
 2. **No aggregate resource model (E03).** Per-image memory estimates exist; there is no worker/aggregate budget.
 3. **No app-import evidence (E25).** Generated SVGs have not been demonstrated in the Glowforge app for size, alignment and operation assignment.
 4. **No material-result corpus (E26–E28).** Presets are image-processing starting points, not validated machine recipes.

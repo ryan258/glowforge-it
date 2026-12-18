@@ -24,7 +24,7 @@ gf --input input/art.png -o output/lightening --no-border \
 
 `legacy` is the unchanged default. `darkening` targets dark marks on a light substrate; `lightening` targets light marks on a dark substrate. These modes express appearance polarity only. They select no laser settings and do not imply that any named material is suitable.
 
-Processing order: EXIF orientation → transparency compositing → denoise → legacy invert (legacy only) → resize/fit → existing solid cleanup/thresholds → contrast → sharpening → explicit levels/gamma/polarity → selected binary renderer → no-burn padding → shape mask/border.
+Processing order: EXIF orientation → transparency compositing → denoise → legacy invert (legacy only) → resize/fit → existing solid cleanup/thresholds → contrast (opaque-pixel pivot) → sharpening → explicit levels/gamma/polarity → selected binary renderer → no-burn padding → shape mask/border.
 
 The versioned `burn-v1` curve is:
 
@@ -66,7 +66,7 @@ Start with **actual measurements** and verify one pocket physically before incre
 gf --input input/art.png -o output/jig-one --machine performance \
   --circle-cut -w 3.9 -h 3.9 --jig circle \
   --blank-width 4 --blank-height 4 --pocket-clearance 0.01 \
-  --jig-margin 0.25 --kerf 0.006 --trim --no-border
+  --jig-margin 0.25 --kerf 0.006 --trim
 ```
 
 All geometry arguments are inches. `--blank-width`/`--blank-height`, `--pocket-clearance` and `--jig-margin` are required. Clearance is **per side**. Kerf is the measured full cut width, default zero (uncompensated). The model is:
@@ -92,10 +92,10 @@ A circular pocket does not constrain rotation. Add a physical orientation stop o
 ## Trimming
 
 ```bash
-gf --input input/art.png -o output/trim --no-border --trim --machine performance
+gf --input input/art.png -o output/trim --trim --machine performance
 ```
 
-`--trim` uses the union of all engraving-mask bounds, expanded to preserve any QR quiet zone. Primary, tone-layer, text and QR masks receive the same crop and recorded offset. Remaining pixels are unchanged. Its SVG keeps the original canvas, cutlines and placement offsets. The standalone PNG has smaller physical dimensions and loses placement context; use the SVG for registered placement. With no burn content across the entire job, PNG is a 1×1 white sentinel, SVG contains no engraving image, and metadata/CLI reports `NO ENGRAVE`. A blank primary with a text/QR sidecar is still an engraving job; its separate mask must be imported. Intentional bitmap borders count as content and prevent trimming unless explicitly disabled. Unified SVG/jig mode omits the old bitmap border because cuts have their own vectors.
+`--trim` uses the union of all engraving-mask bounds, expanded to preserve any QR quiet zone. Primary, tone-layer, text and QR masks receive the same crop and recorded offset. Remaining pixels are unchanged. Its SVG keeps the original canvas, cutlines and placement offsets. The standalone PNG has smaller physical dimensions and loses placement context; use the SVG for registered placement. With no burn content across the entire job, PNG is a 1×1 white sentinel, SVG contains no engraving image, and metadata/CLI reports `NO ENGRAVE`. A blank primary with a text/QR sidecar is still an engraving job; its separate mask must be imported. Trim, unified SVG and jig modes omit the old bitmap border: the SVG keeps placement and cuts have their own vectors.
 
 ## Recipes, planning, publication and reuse
 

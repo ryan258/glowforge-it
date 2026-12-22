@@ -9,6 +9,7 @@
 | November 16, 2026, commit `2702b06` | Local full suite and uv-based wheel/sdist distribution check passed with Python 3.13.1, NumPy 2.5.3 and Pillow 12.3.0, which are newer than the pinned NumPy 2.4.2 and Pillow 12.1.1 that CI installs. The README quick start and a proof-sheet workflow job ran from the installed `gf`. | Visual review, Glowforge app import and physical samples remain pending. |
 | November 17, 2026, cleanup on `2702b06` | Local full suite and uv-based wheel/sdist distribution check passed after the cleanup (hidden-file discovery, removal of the never-released version-1 journal format, shared validators, rotated jig bed check, and doc updates). | Visual review, Glowforge app import and physical samples remain pending. |
 | December 18, 2026, review fixes on `ff57b0e` | Local full suite and uv-based wheel/sdist distribution check passed after the December 18 fixes (opaque-pixel contrast pivot, `--trim` omitting the default bitmap border, `pro`/`plus`/`basic` machine aliases, same-version build-drift reuse warnings on `--existing skip`, and committed-journal recovery unblocking folders while keeping backups of touched artifacts). | Visual review, Glowforge app import and physical samples remain pending. |
+| December 21, 2026, follow-up corrections on `5a6568b` | Targeted local tests (`test_planning`, `test_proofing`, `test_batch`, `test_imaging`, `test_docs`, `test_compat`, `test_audition_selection`) and uv-based wheel/sdist distribution check passed after the December 21 corrections (`0.2.0rc2.dev2` version bump so skip refuses `0.2.0rc2.dev1`, `--quiet` keeping job/reuse warnings on stderr, `--audition --existing skip` reusing another build of the same version with a warning while candidate export stays strict, undecodable sources reported as `transform_error`, and merged `docs/first-burn-checklist.md`). | Full-suite CI run, visual review, Glowforge app import and physical samples remain pending. |
 
 ## Five follow-up corrections
 
@@ -62,7 +63,7 @@ The distribution check builds a wheel and source archive, installs each outside 
 
 ## Still open
 
-- Generate a fresh verified [synthetic acceptance pack](first-burn-checklist.md#generate-the-synthetic-acceptance-pack). Inspect its proof PDF, finish PNG, and SVGs visually and record which exact artifacts you opened.
+- Use an existing verified [synthetic acceptance pack](first-burn-checklist.md#generate-the-synthetic-acceptance-pack) or generate a fresh one. Inspect its proof PDF, finish PNG, and SVGs visually and record which exact artifacts you opened.
 - Record actual Glowforge import/grouping, physical dimensions, QR readability, pocket fit, repeat placement and material appearance using the [first-burn checklist](first-burn-checklist.md). These require app/device observations.
 - Select a distribution license as an owner decision before public release. No license has been invented or applied by this remediation.
 - The [recovery procedure](handbook.md#recover-an-interrupted-publication) covers one job after a process interruption. POSIX advisory locking coordinates publication and recovery in the same directory. Whole-job coordination during rendering and lock behavior on network filesystems remain open. Immutable bundles, portable job archives, and signed approval remain future work.

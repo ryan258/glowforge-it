@@ -6,7 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ---
 
-## [Unreleased — 0.2.0rc2.dev1]
+## [Unreleased — 0.2.0rc2.dev2]
+
+### December 21 corrections
+
+- The development version is now `0.2.0rc2.dev2`. The December 18 contrast fix changed rendered pixels without a version change, so `--existing skip` could keep output made before the fix. Skip now refuses `0.2.0rc2.dev1` jobs and auditions; use `--existing overwrite` to regenerate them.
+- `--quiet` no longer hides warnings about stretched artwork or output reused from a different build.
+- `--audition --existing skip` reuses a sheet from a different build of the same engine version with a warning, as ordinary jobs already did. Before, it stopped the whole batch. Exporting a candidate still requires the exact build.
+- A source image that cannot be decoded is reported as `transform_error` with a clear message, not `publication_error`.
+- The two first-burn checklists are merged into `docs/first-burn-checklist.md`, with expected measurements and an LPI field.
 
 ### December 18 fixes
 

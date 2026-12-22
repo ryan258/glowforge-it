@@ -1,6 +1,6 @@
 # Migrating from 0.2.0rc1
 
-The current development version is `0.2.0rc2.dev1`. This is a pre-1.0 API migration, not a compatibility release. Changes already made before the October review are retained; this guide makes the contract explicit.
+The current development version is `0.2.0rc2.dev2`. This is a pre-1.0 API migration, not a compatibility release. Changes already made before the October review are retained; this guide makes the contract explicit.
 
 ## Python entry points
 
@@ -43,15 +43,15 @@ When reusing or replacing an output name with an existing manifest, keep the man
 
 ## Results, verification and audition
 
-Batch and audition return `BatchResult` containing `JobOutcome` entries. Audition now uses `output_path` and `manifest_path`. Candidate recipes remain in its audition JSON. JSON usage errors are structured with exit code 2. Post-publication cleanup warnings appear on the written item as `cleanup_warnings` and identify the journal. See [recover an interrupted publication](handbook.md#recover-an-interrupted-publication) for preview and cleanup commands.
+Batch and audition return `BatchResult` containing `JobOutcome` entries. Audition now uses `output_path` and `manifest_path`. Candidate recipes remain in its audition JSON. JSON usage errors are structured with exit code 2. Undecodable source images fail with `error_category='transform_error'` rather than `publication_error`. Under `--quiet`, progress and summary lines are suppressed while job/reuse warnings and errors still print to stderr (unless `--json`). Post-publication cleanup warnings appear on the written item as `cleanup_warnings` and identify the journal. See [recover an interrupted publication](handbook.md#recover-an-interrupted-publication) for preview and cleanup commands.
 
 `verify_job_manifest(path)` checks archived source/output hashes. `verify_job_manifest(path, require_current_engine=True)` also requires the recorded engine source, Python and library versions. Manifest-backed skip requires the same engine version and warns, rather than failing, when only the source, Python or library build differs. Older records without runtime identity can still be checked as archives, but must be regenerated explicitly for reuse. CLI verification with quiet output is silent on success and keeps failure reasons on stderr; JSON verification returns those reasons in its structured result without stderr output. The manifest is a local integrity record, not a signature or an approval token.
 
-CLI `--verify-manifest` accepts `--verify-current-engine`, `--json`, and `--quiet` as its optional flags. The November and December fixes change the engine source fingerprint while retaining version `0.2.0rc2.dev1`. Manifest-backed `--existing skip` reuses earlier `0.2.0rc2.dev1` jobs with a warning (use `--existing overwrite` to regenerate). Exact `--verify-current-engine` checks and audition replay still require the recorded build/environment, or new artifacts and auditions generated in the current environment. Use archive verification to check the bytes of older artifacts.
+CLI `--verify-manifest` accepts `--verify-current-engine`, `--json`, and `--quiet` as its optional flags. Version `0.2.0rc2.dev2` marks the December 18 contrast change, which altered rendered pixels for transparent artwork. `--existing skip` therefore refuses `0.2.0rc2.dev1` jobs and auditions; use `--existing overwrite` to regenerate them. Exact `--verify-current-engine` checks and audition replay still require the recorded build/environment, or new artifacts and auditions generated in the current environment. Use archive verification to check the bytes of older artifacts.
 
 Batch reuse also compares the requested `prompt` and `model`, including `None` when omitted. Repeat the original provenance to reuse an existing record; changing or clearing it requires an explicit overwrite. The optional Python verifier argument `expected_provenance={'prompt': ..., 'model': ...}` performs the same comparison. Ordinary archive verification without that argument continues to check archived hashes without asserting new provenance.
 
-Audition rejects production sidecars instead of ignoring them, and verifies the candidate order, settings, geometry, runtime and sheet hash before reuse. Mixed-renderer comparisons use Python candidate pairs, for example `('dots', ProcessingSettings(render_mode='atkinson'))` and `('solid', ProcessingSettings(render_mode='silhouette'))`; the CLI applies the same explicit renderer override across all named candidate presets.
+Audition rejects production sidecars instead of ignoring them, and verifies the candidate order, settings, geometry, engine version and sheet hash before reuse. Reusing a sheet from another build of the same version adds a warning to the item; candidate export still requires the exact build. Mixed-renderer comparisons use Python candidate pairs, for example `('dots', ProcessingSettings(render_mode='atkinson'))` and `('solid', ProcessingSettings(render_mode='silhouette'))`; the CLI applies the same explicit renderer override across all named candidate presets.
 
 Audition columns reserve room for labels independently of image aspect ratio. Headers and labels wrap using measured text widths, and the memory budget includes the resulting sheet height before candidate rendering.
 

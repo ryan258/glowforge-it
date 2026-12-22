@@ -1,12 +1,15 @@
 """Mode-agnostic preset audition and final-size proofing."""
 
 import json
+from pathlib import Path
 
 from PIL import Image, ImageDraw
+import pytest
 
+from glowforge_it.batch import run_batch
 from glowforge_it.cli import build_parser, main
-from glowforge_it.proofing import render_audition_sheet, run_audition
-from glowforge_it.settings import resolve_settings
+from glowforge_it.proofing import load_audition_candidate, render_audition_sheet, run_audition
+from glowforge_it.settings import ProcessingSettings, ValidationError, resolve_settings
 from glowforge_it.workflow import WorkflowOptions
 
 
@@ -203,3 +206,40 @@ def test_audition_coverage_is_measured_over_the_shape_not_the_transparent_canvas
     settings = ProcessingSettings(circle_cut=True, render_mode="silhouette")
     _, metadata = render_audition_sheet(str(source_path), [("solid", settings)])
     assert metadata["candidates"][0]["burn"]["coverage"] > 0.99  # was ~0.785 (pi/4) of the square canvas
+
+
+def test_audition_skip_warns_on_other_build_but_export_stays_strict(tmp_path, capsys):
+    source = tmp_path / "art.png"
+    Image.new("L", (20, 20), 140).save(source)
+    candidates = [("a", ProcessingSettings())]
+    record = Path(run_audition([source], tmp_path / "out", candidates, quiet=True).items[0].manifest_path)
+    data = json.loads(record.read_text())
+    data["tool"]["identity"]["source_sha256"] = "0" * 64  # an edited checkout
+    record.write_text(json.dumps(data))
+    Image.new("L", (20, 20), 90).save(tmp_path / "new.png")
+    result = run_audition([source, tmp_path / "new.png"], tmp_path / "out", candidates, existing="skip", quiet=True)
+    assert [item.status for item in result.items] == ["skipped", "written"]
+    assert "different build" in result.items[0].warnings[0] and "different build" in capsys.readouterr().err
+    with pytest.raises(ValidationError, match="engine/runtime differs"):
+        load_audition_candidate(record, "1")
+
+    data["tool"]["identity"]["engine"] = "0.0.1"
+    record.write_text(json.dumps(data))
+    refused = run_audition([source], tmp_path / "out", candidates, existing="skip", quiet=True)
+    assert not refused and "engine/runtime differs" in refused.errors[0]
+
+
+@pytest.mark.parametrize("audition", [False, True])
+def test_undecodable_source_is_a_transform_error(tmp_path, audition):
+    source = tmp_path / "bad.png"
+    Image.effect_noise((40, 40), 60).save(source)
+    raw = bytearray(source.read_bytes())
+    start = raw.index(b"IDAT") + 10
+    raw[start:start + 20] = b"\xff" * 20  # the header still passes preflight
+    source.write_bytes(raw)
+    if audition:
+        result = run_audition([source], tmp_path / "out", [("a", ProcessingSettings())], quiet=True)
+    else:
+        result = run_batch([source], tmp_path / "out", quiet=True)
+    assert result.items[0].error_category == "transform_error"
+    assert "Cannot decode the source image" in result.items[0].error_message

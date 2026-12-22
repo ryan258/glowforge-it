@@ -46,6 +46,7 @@ class AuditionJob:
     is_skipped: bool = False
     skip_reason: str = None
     source_sha256: str = None
+    warnings: tuple = ()
 
     @property
     def destinations(self):
@@ -66,6 +67,7 @@ class AuditionSelection:
     pixels_sha256: str
     record_path: str
     sheet_path: str
+    current_build: bool = True
 
 
 def load_audition_candidate(record_path, candidate, *, source_path=None,
@@ -87,8 +89,12 @@ def load_audition_candidate(record_path, candidate, *, source_path=None,
 
 
 def _load_audition_selections(record_path, *, source_path=None, expected_sheet=None,
-                             max_pixels, max_memory, machine):
-    """Validate a complete exact-export record for reuse or selection."""
+                             max_pixels, max_memory, machine, allow_other_build=False):
+    """Validate a complete exact-export record for reuse or selection.
+
+    `allow_other_build` accepts another build of the same engine version (reuse);
+    selection needs the exact build because it re-renders the recorded pixels.
+    """
     try:
         record_path = os.path.abspath(os.fsdecode(record_path))
         directory = os.path.realpath(os.path.dirname(record_path))
@@ -100,7 +106,8 @@ def _load_audition_selections(record_path, *, source_path=None, expected_sheet=N
         audition = data['audition']
         if audition.get('export_version') != 1:
             raise ValidationError('This audition lacks exact export data; regenerate the audition before selecting a candidate.')
-        if data['tool']['identity'] != runtime_identity():
+        recorded, current = data['tool']['identity'], runtime_identity()
+        if recorded != current and not (allow_other_build and recorded['engine'] == current['engine']):
             raise ValidationError('Audition engine/runtime differs; regenerate the audition with the current engine.')
         entries = data['candidates']
         recipe_keys = set(asdict(ProcessingSettings()))
@@ -155,7 +162,7 @@ def _load_audition_selections(record_path, *, source_path=None, expected_sheet=N
                 raise ValidationError(f"Audition candidate '{name}' dimensions do not match the recorded render arguments.")
             selections.append(AuditionSelection(name, source_path, source['sha256'], settings,
                                                 workflow, width_in, height_in, output['pixels_sha256'],
-                                                record_path, sheet_path))
+                                                record_path, sheet_path, recorded == current))
         return selections
     except ValidationError:
         raise
@@ -273,11 +280,12 @@ def plan_audition(
             errors.append(error)
             continue
 
+        warnings = ()
         if reusable:
             try:
                 selections = _load_audition_selections(
                     metadata_path, expected_sheet=sheet_path, max_pixels=max_pixels,
-                    max_memory=max_memory, machine=machine,
+                    max_memory=max_memory, machine=machine, allow_other_build=True,
                 )
                 first = selections[0]
                 actual = [(selection.name, selection.settings) for selection in selections]
@@ -289,6 +297,9 @@ def plan_audition(
             except ValidationError as exc:
                 errors.append(f'{source}: cannot reuse existing audition: {exc}')
                 continue
+            if not first.current_build:
+                warnings = (f'{source}: reused an audition from a different build of this engine (source, Python or '
+                            'library versions changed); rerun with --existing overwrite before exporting a candidate.',)
 
         jobs.append(
             AuditionJob(
@@ -300,6 +311,7 @@ def plan_audition(
                 is_skipped=reusable,
                 skip_reason="existing audition output complete" if reusable else None,
                 source_sha256=source_sha256,
+                warnings=warnings,
             )
         )
 
@@ -596,8 +608,14 @@ def run_audition(
             error_message=str(error) if error else None,
             output_size=job.output_size,
             estimated_memory_bytes=job.estimated_memory_bytes,
+            warnings=list(job.warnings) or None,
             cleanup_warnings=cleanup_warnings or None,
         )
+
+    if not json_output:
+        for job in jobs:
+            for message in job.warnings:
+                print(f"Warning: {message}", file=sys.stderr)
 
     if dry_run:
         if not quiet and not json_output:

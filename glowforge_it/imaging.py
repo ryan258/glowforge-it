@@ -100,7 +100,11 @@ def transform_image(img, settings=None, *, width_in=None, height_in=None, tone_b
                 or not 0 <= tone_band[0] < tone_band[1] <= 256):
             raise ValueError("Tone band must be an increasing pair of integer bounds from 0 through 256.")
     # Apply EXIF orientation
-    img = to_8bit(transpose_source_image(img))
+    try:
+        img = transpose_source_image(img)
+    except OSError as exc:  # corrupt pixels are an artwork problem, not a publication failure
+        raise ValidationError(f'Cannot decode the source image: {exc}') from exc
+    img = to_8bit(img)
 
     alpha = None
     # Composite alpha/transparency onto the source-space no-burn endpoint.

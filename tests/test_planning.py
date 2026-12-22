@@ -323,7 +323,7 @@ def test_hidden_files_are_not_discovered_as_sources(tmp_path):
     assert len(outputs) == 1 and outputs[0].startswith("a_png_")
 
 
-def test_skip_reuses_other_build_with_warning_but_not_other_version(tmp_path):
+def test_skip_reuses_other_build_with_warning_but_not_other_version(tmp_path, capsys):
     import json as _json
     from PIL import Image as _Image
     from glowforge_it.batch import run_batch
@@ -339,6 +339,7 @@ def test_skip_reuses_other_build_with_warning_but_not_other_version(tmp_path):
     reused = run_batch([str(src)], str(tmp_path / 'out'), settings, existing='skip', quiet=True)
     assert reused and reused.items[0].status == 'skipped'
     assert 'different build' in ' '.join(reused.items[0].warnings or [])
+    assert 'different build' in capsys.readouterr().err  # --quiet must not hide it
     data['tool']['runtime']['engine'] = '0.0.1'
     open(manifest, 'w').write(_json.dumps(data))
     assert not run_batch([str(src)], str(tmp_path / 'out'), settings, existing='skip', quiet=True)

@@ -100,6 +100,7 @@ def run_batch(input_paths, output_dir, settings=None, *, width_in=None, height_i
             f"Starting batch process{mode_note} for {len(jobs)} image(s) "
             f"(material context: {settings.material}, thickness: {settings.material_thickness_in:g} in)."
         )
+    if not json_output:  # --quiet drops progress, not warnings; JSON carries them per item
         for job in jobs:
             for message in job.warnings:
                 print(f"Warning: {message}", file=sys.stderr)

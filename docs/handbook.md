@@ -128,10 +128,10 @@ gf --input input/design.png --circle-cut -w 4 -h 4 \
   --svg-operations --score-marks --material-mode darkening
 ```
 
-This emits `_operations.svg` using the unified maker palette: embedded monochrome PNG for engraving, red (`#ff0000`) for vector cuts, and blue (`#0000ff`) for vector scores (including top-left L score marks for alignment).
+This emits `_operations.svg` using the unified maker palette: embedded monochrome PNG for engraving, red (`#ff0000`) for vector cuts, and blue (`#0000ff`) for vector scores (including top-left L score marks for alignment). Stamp and QR masks remain separate PNGs and are not embedded; a warning names them when exporting an SVG.
 
 Key maker workflow capabilities:
-- **Ablation Polarity & Tone Curves:** `--material-mode darkening` (burn darkens substrate) or `lightening` (burn lightens substrate, e.g. slate, dark acrylic). Controlled by `--tone-black`, `--tone-white`, and `--tone-gamma`.
+- **Ablation Polarity & Tone Curves:** `--material-mode darkening` (burn darkens substrate) or `lightening` (burn lightens substrate, e.g. slate, dark acrylic; QR codes warn because they come out light-on-dark). Controlled by `--tone-black`, `--tone-white`, and `--tone-gamma`.
 - **Deterministic Maple Finish Preview:** `--preview-finish` writes `_finish.png` showing simulated burn on wood grain. Configure spread with `--preview-spread-mm` and seed with `--preview-seed`.
 - **One-Page Client Approval Proof:** `--proof-sheet` writes `_proof.pdf` with side-by-side source and simulated finish, material details, SHA-256 revision hash, and printable sign-off lines. Pass `--client` and `--order` for metadata tracking.
 - **Registered Pocket Jigs:** `--jig circle` or `--jig rectangle` with measured `--blank-width`, `--blank-height`, `--pocket-clearance`, `--jig-margin`, and `--kerf`. Add `--jig-rows` and `--jig-columns` for multi-pocket grids.
@@ -142,13 +142,13 @@ See the dedicated [Maker Workflow Guide](maker-workflow.md) for detailed contrac
 ## 5. Batch and output behavior
 
 - `--input` accepts one or more images and folders. Supported extensions are PNG, JPG/JPEG, BMP, WebP, TIFF, and GIF. Animated GIF input uses its first frame.
-- Folder traversal is sorted and preserves subfolders in the output. An output directory inside an input folder is rejected to avoid processing generated results again.
+- Folder traversal is sorted and preserves subfolders in the output. Artwork in unsupported formats, such as iPhone HEIC photos, is skipped with a warning that names the files. An output directory inside an input folder is rejected to avoid processing generated results again.
 - The default source/output limit is 20,000,000 pixels per image. `--max-pixels` changes it.
 - Optional `--machine` checks nominal dimensions (`performance`, `pro`, `plus`, `basic`, `aura`, `spark`; Pro passthrough is not checked beyond one bed). It is a preflight hint only; usable area may be smaller in the app.
 - Filenames are `<name>_<ext>_<recipe><dims>.png`: `<recipe>` is `dithered` only when every setting equals the library defaults (the `glowforge-it` command with no options), otherwise `r` plus a 12-hex digest (every plain `gf` run, since `gf` enables `--clean-solids`) of the resolved settings, SVG options and workflow; `<dims>` is the requested size such as `_w4h4`. The manifest records the readable recipe. When no explicit `--preset` is passed on the CLI, files matching `*--[mode].<ext>` automatically infer that preset; the inferred preset fills only settings you have not changed from their defaults, so recipe and CLI values still win. Existing outputs are overwritten by default; choose `--existing skip` or `--existing error` to preserve prior work.
 - `--manifest` writes `_manifest.json`. Text, QR, tone layers and linework require it automatically, including with `--no-manifest`. An active maker workflow additionally writes `_workflow.json` and requires the manifest. Verified `--existing skip` checks source/output hashes, complete artifacts, recipe, requested prompt/model provenance, and engine version. Output from a different build of the same version (edited source, Python or library update) is reused with a warning; use `--existing overwrite` to regenerate it. `--quiet` suppresses progress and summary output, not warnings or errors on stderr (unless `--json`). Changing or omitting earlier provenance requires explicit overwrite; repeat the original values to reuse. Older sidecar sets without the manifest are incomplete. Only ordinary PNG/legacy cut-SVG jobs without a manifest use existence-only skip. Archive-only verification uses `--verify-manifest PATH`; add `--verify-current-engine` for exact engine source, Python and dependency matching.
 - Keep `--manifest` when reusing or replacing a job with that name and an existing manifest. To write a plain export of the same source and recipe, choose a different output location.
-- Staged publication writes a recovery journal before changing artifacts. An unresolved journal blocks export, dry-run planning, and reuse in that job directory.
+- Staged publication writes a recovery journal before changing artifacts. An unresolved journal blocks export, dry-run planning, and reuse in that job directory. Pressing Ctrl-C exits with code 130 and prints a recovery hint (or emits JSON with exit code 130 under `--json`).
 
 ### Recover an interrupted publication
 

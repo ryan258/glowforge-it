@@ -44,7 +44,7 @@ The goal of Stage 3 is to provide visual confidence before burning materials: in
   * **Delivered slice:** circle and heart SVG outlines are asserted against the raster mask to 0.3 px (0.001"); `--fit stretch` warns when it distorts proportions by more than 2%.
   * Numerically assert and distinguish source pixels, output pixels, physical canvas dimensions, nominal outline, and engraving inset.
   * Positive inch dimensions now accept fractions (width, height, stock thickness, blank size, jig margin/gap). Remaining: millimeters and fractional zero-allowed clearance/kerf inputs.
-  * Add low-DPI upscaling warnings when source image resolution is significantly below 300 DPI.
+  * **Delivered slice:** a warning when enlarging leaves less than 150 DPI of real source detail.
 * **Acceptance:** Dimension assertions agree across raster masks, SVG sidecars, and manifest metadata down to 0.001".
 
 ### 3C. Audition & 1:1 Pixel Inspection

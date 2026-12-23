@@ -8,6 +8,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased — 0.2.0rc2.dev2]
 
+### December 22 silent-failure fixes
+
+Rendered pixels, filenames and manifests are unchanged, so the version stays `0.2.0rc2.dev2`.
+
+- Warn when a small source is enlarged below 150 DPI of real detail, in normal jobs, auditions and dry runs.
+- Name artwork in an input folder that the tool cannot read (HEIC, AVIF, SVG, PDF, PSD, AI, EPS). Before, an iPhone photo in the folder was skipped with no message.
+- Warn when an SVG export leaves out the text or QR mark. Those are separate PNGs, so importing only the SVG would not engrave them.
+- Warn when a job without workflow options has nothing to engrave, even when the default border hides it. A circle or heart with its bitmap outline is not checked.
+- Warn that a QR code made with `--material-mode lightening` comes out light-on-dark, which some scanners reject.
+- `--svg-linework` thins large solid shapes in seconds instead of minutes, and no longer fails on shapes more than about 2,000 px thick. The traced result is identical.
+- Ctrl-C ends with exit code 130 and a recovery hint instead of a Python traceback.
+- The audition header says candidates are rendered at 300 DPI; the sheet itself is 96 DPI.
+
 ### December 21 corrections
 
 - The development version is now `0.2.0rc2.dev2`. The December 18 contrast fix changed rendered pixels without a version change, so `--existing skip` could keep output made before the fix. Skip now refuses `0.2.0rc2.dev1` jobs and auditions; use `--existing overwrite` to regenerate them.

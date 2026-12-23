@@ -23,69 +23,63 @@ def _foreground(image):
     return (rgba[:, :, 3] > 0) & (rgba[:, :, 0] < 128)
 
 
-def skeletonize(image, max_iterations=1000):
-    """Thin black artwork to a one-pixel Zhang-Suen-style skeleton."""
+def skeletonize(image, max_iterations=None):
+    """Thin black artwork to a one-pixel Zhang-Suen-style skeleton.
+
+    Only pixels on the current border can be removed, so each pass visits those instead of
+    rescanning the canvas; a large solid shape would otherwise take minutes.
+    """
+    if max_iterations is None:
+        max_iterations = max(1000, *image.size)  # every pass removes at least one layer
     if type(max_iterations) is not int or max_iterations < 1:
         raise ValueError("max_iterations must be a positive integer.")
-    pixels = _foreground(image)
+    padded = np.pad(_foreground(image), 1, mode="constant", constant_values=False)
+    stride = padded.shape[1]
+    pixels = padded.ravel()  # a view: edits land in `padded`
+    # N, NE, E, SE, S, SW, W, NW
+    offsets = (-stride, 1 - stride, 1, stride + 1, stride, stride - 1, -1, -stride - 1)
 
-    def neighbors(mask):
-        padded = np.pad(mask, 1, mode="constant", constant_values=False)
-        return (
-            padded[:-2, 1:-1],  # north
-            padded[:-2, 2:],    # north-east
-            padded[1:-1, 2:],   # east
-            padded[2:, 2:],     # south-east
-            padded[2:, 1:-1],   # south
-            padded[2:, :-2],    # south-west
-            padded[1:-1, :-2],  # west
-            padded[:-2, :-2],   # north-west
-        )
+    interior = padded.copy()
+    for dy, dx in ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1)):
+        interior[1:-1, 1:-1] &= padded[1 + dy:padded.shape[0] - 1 + dy, 1 + dx:stride - 1 + dx]
+    listed = (padded & ~interior).ravel()
+    border = np.flatnonzero(listed)
+    eligible = np.zeros_like(pixels)
 
-    def transitions(ordered):
-        total = np.zeros_like(pixels, dtype=np.uint8)
-        for current, following in zip(ordered, ordered[1:] + ordered[:1]):
-            total += (~current & following).astype(np.uint8)
-        return total
-
-    def delete_pixels(remove, count):
-        if not np.any(remove):
-            return False
+    def thin(border, blocked):
+        around = [pixels[border + offset] for offset in offsets]
+        count = sum(side.astype(np.uint8) for side in around)
+        turns = sum((~side & following).astype(np.uint8) for side, following in zip(around, around[1:] + around[:1]))
+        remove = (count >= 2) & (count <= 6) & (turns == 1)
+        for first, second, third in blocked:
+            remove &= ~(around[first] & around[second] & around[third])
+        if not remove.any():
+            return border, False
         # All four pixels of an isolated 2x2 mark are eligible at once.
         # Keep its top-left pixel so an existing mark leaves a visible dot.
-        eligible = remove & (count == 3)
-        isolated_squares = eligible[:-1, :-1] & eligible[:-1, 1:] & eligible[1:, :-1] & eligible[1:, 1:]
-        remove[:-1, :-1] &= ~isolated_squares
-        pixels[remove] = False
-        return True
+        corners = border[remove & (count == 3)]
+        eligible[corners] = True
+        squares = corners[eligible[corners + 1] & eligible[corners + stride] & eligible[corners + stride + 1]]
+        eligible[corners] = False
+        removed = border[remove]
+        pixels[removed] = False
+        pixels[squares] = True
+        exposed = [border[pixels[border]]]
+        for offset in offsets:
+            found = removed + offset
+            found = found[pixels[found] & ~listed[found]]
+            listed[found] = True
+            exposed.append(found)
+        return np.concatenate(exposed), True
 
     for _ in range(max_iterations):
-        ordered = neighbors(pixels)
-        north, north_east, east, south_east, south, south_west, west, north_west = ordered
-        count = sum(ordered)
-        turns = transitions(list(ordered))
-        remove = (
-            pixels & (count >= 2) & (count <= 6) & (turns == 1)
-            & ~(north & east & south)
-            & ~(east & south & west)
-        )
-        changed = delete_pixels(remove, count)
-
-        ordered = neighbors(pixels)
-        north, north_east, east, south_east, south, south_west, west, north_west = ordered
-        count = sum(ordered)
-        turns = transitions(list(ordered))
-        remove = (
-            pixels & (count >= 2) & (count <= 6) & (turns == 1)
-            & ~(north & east & west)
-            & ~(north & south & west)
-        )
-        changed = delete_pixels(remove, count) or changed
-        if not changed:
+        border, first = thin(border, ((0, 2, 4), (2, 4, 6)))
+        border, second = thin(border, ((0, 2, 6), (0, 4, 6)))
+        if not (first or second):
             break
     else:
-        raise RuntimeError("Linework thinning did not converge within max_iterations.")
-    return pixels
+        raise ValueError("Linework thinning did not converge; use simpler artwork or drop --svg-linework.")
+    return padded[1:-1, 1:-1]
 
 
 def _neighbors(point, foreground):

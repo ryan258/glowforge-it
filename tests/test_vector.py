@@ -62,3 +62,10 @@ def test_linework_source_label_is_valid_xml_and_utf8():
     svg = render_centerline_svg(Image.new('1', (12, 8), 1), source_label='sample\x01\udcff & café.png')
     root = ElementTree.fromstring(svg.encode('utf-8'))
     assert root.attrib['data-source'] == 'sample\ufffd\ufffd & café.png'
+
+
+def test_thinning_a_thick_solid_converges_without_a_pass_limit_error():
+    image = Image.new("1", (2100, 2100), 1)  # thicker than the old 1000-pass limit allowed
+    ImageDraw.Draw(image).rectangle((10, 10, 2089, 2089), fill=0)
+    skeleton = skeletonize(image)
+    assert 0 < int(skeleton.sum()) < 10_000

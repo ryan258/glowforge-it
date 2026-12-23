@@ -13,13 +13,14 @@ import math
 import os
 import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
 from PIL import Image, ImageDraw, ImageFont
 
 from .geometry import resolve_oriented_geometry
 from .imaging import transform_image
-from .planning import BatchResult, DestinationNamespace, JobOutcome
+from .planning import (BatchResult, DestinationNamespace, JobOutcome, low_resolution_warnings,
+                       unreadable_artwork_warnings)
 from .publication import (check_pending_publication, format_cleanup_warning, is_sha256 as valid_hash,
                           publish_generation, sha256_file, stage_beside)
 from .settings import DEFAULT_MAX_PIXELS, ProcessingSettings, ValidationError, __version__, validate_limits
@@ -301,6 +302,8 @@ def plan_audition(
                 warnings = (f'{source}: reused an audition from a different build of this engine (source, Python or '
                             'library versions changed); rerun with --existing overwrite before exporting a candidate.',)
 
+        warnings += tuple(low_resolution_warnings(source, (orig_w, orig_h), (target_w, target_h),
+                                                  candidate_settings[0].fit_mode))
         jobs.append(
             AuditionJob(
                 input_path=source,
@@ -316,6 +319,8 @@ def plan_audition(
         )
 
     errors.extend(namespace.conflicts())
+    if jobs and (skipped := unreadable_artwork_warnings(namespace.input_roots.values())):
+        jobs[0] = replace(jobs[0], warnings=(*jobs[0].warnings, *skipped))
     return jobs, errors
 
 
@@ -368,7 +373,7 @@ def _audition_layout(source_path, names, size):
     tile_w = content_w + 2 * margin
     width = columns * tile_w + (columns + 1) * margin
     header = _wrap_sheet_text(
-        f'Audition: {os.path.basename(source_path)} | 300 DPI proof | '
+        f'Audition: {os.path.basename(source_path)} | candidates rendered at 300 DPI | '
         'display preview only; candidate PNGs are not emitted', font, width - 2 * margin)
     probe = ImageDraw.Draw(Image.new('1', (1, 1)))
 

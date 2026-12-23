@@ -18,6 +18,12 @@ from .settings import DEFAULT_MAX_PIXELS, DEFAULTS, PRESETS, ProcessingSettings
 from .contracts import (artifact_paths, artifact_settings, guard_unmanifested_output, is_adjacent_name, protect_source,
                         working_memory, runtime_identity, validate_combination)
 
+# Artwork people drop in a folder that this tool cannot read. Named in a warning, never skipped silently.
+UNREADABLE_ARTWORK = ('.heic', '.heif', '.avif', '.svg', '.pdf', '.psd', '.ai', '.eps')
+
+# Below this, enlarging to 300 DPI looks soft or blocky. A rule of thumb, not a burn measurement.
+LOW_SOURCE_DPI = 150
+
 SUPPORTED_EXTENSIONS = ('.png', '.jpg', '.jpeg', '.bmp', '.webp', '.tif', '.tiff', '.gif')
 
 
@@ -225,14 +231,40 @@ def discover_sources(input_path, errors):
                 if not filename.startswith('.') and filename.lower().endswith(SUPPORTED_EXTENSIONS)
             )
         if not found:
-            errors.append(f"No supported images found in '{input_path}'.")
+            errors.append(' '.join([f"No supported images found in '{input_path}'.", *unreadable_artwork_warnings([input_path])]))
         return found
 
     if input_path.lower().endswith(SUPPORTED_EXTENSIONS):
         return [input_path]
 
-    errors.append(f"Input path '{input_path}' is not a directory or supported image file.")
+    hint = (" Export it as PNG or JPG first." if input_path.lower().endswith(UNREADABLE_ARTWORK) else "")
+    errors.append(f"Input path '{input_path}' is not a directory or supported image file.{hint}")
     return []
+
+
+def unreadable_artwork_warnings(input_roots):
+    """One warning per input folder that holds artwork this tool cannot read."""
+    warnings = []
+    for folder in input_roots:
+        names = sorted(name for _, _, filenames in os.walk(folder) for name in filenames
+                       if not name.startswith('.') and name.lower().endswith(UNREADABLE_ARTWORK))
+        if names:
+            shown = ', '.join(names[:5]) + (f' and {len(names) - 5} more' if len(names) > 5 else '')
+            warnings.append(f'{folder}: skipped {len(names)} file(s) this tool cannot read: {shown}. '
+                            'Export them as PNG or JPG to include them.')
+    return warnings
+
+
+def low_resolution_warnings(source, source_size, target_size, fit_mode):
+    """Warn when the source is enlarged so far that its real detail is below LOW_SOURCE_DPI."""
+    # Stretch and contain report the less-enlarged axis; stretch distortion has its own warning.
+    scale = (max if fit_mode == 'cover' else min)(
+        target / original for target, original in zip(target_size, source_size))
+    if 300 / scale >= LOW_SOURCE_DPI:
+        return []
+    return [f'{source}: only {300 / scale:.0f} DPI of real detail at {target_size[0] / 300:g} x '
+            f'{target_size[1] / 300:g} in ({source_size[0]}x{source_size[1]} px source); the engraving may look '
+            'soft or blocky. Use a larger source or a smaller size.']
 
 
 def _recorded_runtime(manifest_path):
@@ -611,6 +643,15 @@ def plan_batch(
                     "Use --fit contain or cover, or give only one dimension."
                 )
 
+        warnings += low_resolution_warnings(source, (orig_w, orig_h), (target_w, target_h), job_settings.fit_mode)
+        marks = [role for role, text in (('stamp', job_settings.stamp_text), ('qr', job_settings.qr_text)) if text is not None]
+        if marks and (svg_cut or workflow.svg):
+            warnings.append(f"{source}: the SVG holds the primary engraving only. Import {' and '.join(f'_{role}.png' for role in marks)} "
+                            'separately, aligned to the same canvas; anything not imported will not be engraved.')
+        if 'qr' in marks and workflow.material_mode == 'lightening':
+            warnings.append(f'{source}: on a material that engraves lighter, this QR code comes out light-on-dark, '
+                            'which some scanners reject. Test it with a phone on scrap first.')
+
         job_settings_str = settings_suffix(job_values, svg_cut, svg_linework, workflow)
         output_filename = f"{name}_{ext.lstrip('.').lower()}_{job_settings_str}{dim_suffix}.png"
         target_dir, error = namespace.target_dir(input_path, source)
@@ -680,4 +721,7 @@ def plan_batch(
         jobs.append(job)
 
     errors.extend(namespace.conflicts())
+    if jobs and (skipped := unreadable_artwork_warnings(namespace.input_roots.values())):
+        # A batch has no warning list of its own, so folder warnings ride on its first job.
+        jobs[0] = replace(jobs[0], warnings=(*skipped, *jobs[0].warnings))
     return jobs, errors

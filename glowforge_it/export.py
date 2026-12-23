@@ -360,6 +360,11 @@ def prep_for_glowforge(input_path, output_path, settings=None, *, width_in=None,
         if expected_pixels_sha256 is not None and hashlib.sha256(full_image.tobytes()).hexdigest() != expected_pixels_sha256:
             raise ValueError('Rendered pixels differ from the selected audition candidate; no generation was published. Regenerate the audition.')
         mask, bounds, offset = _crop_to_shared_bounds(resources, images, occupancy, mark_records, workflow.trim)
+        # A default border would hide an empty design, so look inside it.
+        # ponytail: a circle or heart with its bitmap outline is not checked.
+        w, h = occupancy.size
+        inside = occupancy if render_settings.no_border or min(w, h) < 3 else occupancy.crop((1, 1, w - 1, h - 1))
+        blank = mask_record(inside)['no_engrave']
         recipe_dict = {**asdict(settings), 'preset': preset_name, 'width_in': width_in, 'height_in': height_in,
                        'no_border': render_settings.no_border}
         if workflow.active:
@@ -401,4 +406,4 @@ def prep_for_glowforge(input_path, output_path, settings=None, *, width_in=None,
             'stamp_path': paths.get('stamp'), 'qr_path': paths.get('qr'), 'manifest_path': paths.get('manifest'),
             'duration_seconds': elapsed, 'cleanup_warnings': cleanup_warnings,
             'artifacts': {role: path for role, path in paths.items() if role not in ('primary', 'cut', 'manifest')},
-            'workflow_summary': record}
+            'blank': blank, 'workflow_summary': record}

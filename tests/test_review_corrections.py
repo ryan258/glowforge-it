@@ -120,7 +120,7 @@ def test_generator_of_mixed_path_inputs_is_independent_of_logging(tmp_path, caps
     source = tmp_path / 'sources'
     source.mkdir()
     first, second = source / 'a.png', source / 'b.png'
-    Image.new('L', (8, 8), 255).save(first)
+    Image.new('L', (8, 8), 64).save(first)  # not white: a blank result warns on stderr
     Image.new('L', (8, 8), 0).save(second)
     output = tmp_path / 'out'
     inputs = (path for path in (first, str(second)))

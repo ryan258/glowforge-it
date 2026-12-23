@@ -88,7 +88,7 @@ def run_batch(input_paths, output_dir, settings=None, *, width_in=None, height_i
                 print(f"Error: {message}", file=sys.stderr)
             print(
                 f"Planning failed: {len(errors)} problem(s); no image outputs were published. "
-                "(Planning does create the output directory and a temporary probe file inside it.)"
+                "(The output directory may have been created.)"
                 if not dry_run else f"Planning failed: {len(errors)} problem(s); no outputs planned.",
                 file=sys.stderr,
             )
@@ -166,6 +166,12 @@ def run_batch(input_paths, output_dir, settings=None, *, width_in=None, height_i
                 expected_pixels_sha256=expected_pixels_sha256,
                 require_absent=(existing != 'overwrite'),
             )
+            if prep_res.get('blank') and not workflow.active:  # workflows report NO ENGRAVE themselves
+                message = (f'{job.input_path}: nothing to engrave. The artwork came out blank; check that it is not '
+                           'white-on-transparent or too light for these settings.')
+                job = replace(job, warnings=(*job.warnings, message))
+                if not json_output:
+                    print(f'Warning: {message}', file=sys.stderr)
             item_outcomes.append(JobOutcome(
                 **_job_paths(job),
                 status='written',

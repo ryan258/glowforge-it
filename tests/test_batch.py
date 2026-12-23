@@ -460,3 +460,11 @@ def test_p2_shared_validation_types_and_finiteness(tmp_path):
     assert res.exit_code == 2
     assert "must be a finite number" in res.errors[0]
 
+
+@pytest.mark.parametrize("no_border", [False, True])
+def test_blank_artwork_warns_even_under_the_default_border(tmp_path, capsys, no_border):
+    source = tmp_path / "white.png"
+    Image.new("L", (40, 40), 255).save(source)
+    result = run_batch([source], tmp_path / "out", ProcessingSettings(no_border=no_border), quiet=True)
+    assert result and "nothing to engrave" in result.items[0].warnings[0]
+    assert "nothing to engrave" in capsys.readouterr().err

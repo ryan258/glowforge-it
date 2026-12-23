@@ -11,6 +11,7 @@ from glowforge_it.batch import run_batch
 from glowforge_it.cli import main
 from glowforge_it.geometry import resolve_oriented_geometry
 from glowforge_it.settings import ProcessingSettings
+from glowforge_it.workflow import WorkflowOptions
 
 
 def _run_batch(tmp_path, images, preset_name=None, width_in=None, **settings):
@@ -287,7 +288,7 @@ def test_stretch_warns_only_when_proportions_change(tmp_path, capsys):
     import json
 
     src = tmp_path / "wide.png"
-    Image.new("RGB", (300, 100), "gray").save(src)
+    Image.new("RGB", (900, 300), "gray").save(src)  # enough pixels to avoid the low-resolution warning
 
     def warnings_for(**kw):
         run_batch([str(src)], str(tmp_path / "out"), dry_run=True, json_output=True, **kw)
@@ -351,3 +352,44 @@ def test_makerspace_machine_names_use_the_performance_area(machine):
     from glowforge_it.settings import MACHINE_BEDS_IN
     assert MACHINE_BEDS_IN[machine] == MACHINE_BEDS_IN['performance']
     assert build_parser().parse_args(['--machine', machine]).machine == machine
+
+
+@pytest.mark.parametrize("size, options, dpi", [
+    ((1024, 1024), {"width_in": 8}, "128 DPI"),
+    ((1200, 1200), {"width_in": 8}, None),  # exactly 150
+    ((1024, 1024), {}, None),
+    ((300, 600), {"width_in": 2, "height_in": 2, "settings": ProcessingSettings(fit_mode="cover")}, None),
+    ((300, 900), {"width_in": 3, "height_in": 3, "settings": ProcessingSettings(fit_mode="cover")}, "100 DPI"),
+    ((300, 900), {"width_in": 3, "height_in": 3, "settings": ProcessingSettings(fit_mode="contain")}, None),
+])
+def test_enlarging_a_small_source_warns_with_its_real_dpi(tmp_path, size, options, dpi):
+    source = tmp_path / "art.png"
+    Image.new("L", size, 90).save(source)
+    warnings = " ".join(run_batch([source], tmp_path / "out", dry_run=True, quiet=True, **options).items[0].warnings or [])
+    assert (dpi in warnings) if dpi else ("real detail" not in warnings)
+
+
+def test_artwork_the_tool_cannot_read_is_named_not_dropped(tmp_path, capsys):
+    folder = tmp_path / "in"
+    folder.mkdir()
+    (folder / "phone.HEIC").write_bytes(b"x")
+    (folder / "notes.txt").write_text("not artwork")
+    result = run_batch([folder], tmp_path / "out", dry_run=True, quiet=True)
+    assert not result and "phone.HEIC" in result.errors[0]
+    Image.new("L", (20, 20), 90).save(folder / "a.png")
+    (warning,) = run_batch([folder], tmp_path / "out", dry_run=True, quiet=True).items[0].warnings
+    assert "phone.HEIC" in warning and "notes.txt" not in warning
+    assert "phone.HEIC" in capsys.readouterr().err
+
+
+def test_marks_missing_from_the_svg_and_reversed_qr_are_called_out(tmp_path):
+    source = tmp_path / "art.png"
+    Image.new("L", (600, 600), 255).save(source)
+    marks = ProcessingSettings(qr_text="HI", stamp_text="Ryan")
+
+    def warnings(workflow):
+        return " ".join(run_batch([source], tmp_path / "out", marks, workflow=workflow, dry_run=True, quiet=True).items[0].warnings or [])
+
+    assert "_stamp.png and _qr.png" in warnings(WorkflowOptions(svg_operations=True))
+    assert warnings(WorkflowOptions(material_mode="darkening")) == ""
+    assert "light-on-dark" in warnings(WorkflowOptions(material_mode="lightening"))

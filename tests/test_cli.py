@@ -291,3 +291,18 @@ def test_quiet_still_reports_failures_on_stderr(tmp_path, capsys):
     assert code == 1
     assert "outside the usable shape" in captured.err
     assert captured.out == ""
+
+
+def test_ctrl_c_reports_how_to_recover_instead_of_a_traceback(monkeypatch, capsys):
+    import json
+
+    from glowforge_it import cli
+
+    def interrupt(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli, "run_batch", interrupt)
+    assert cli.main(["--input", "x"]) == 130
+    assert "--recover-publication" in capsys.readouterr().err
+    assert cli.main(["--input", "x", "--json"]) == 130
+    assert json.loads(capsys.readouterr().out)["exit_code"] == 130

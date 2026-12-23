@@ -420,6 +420,14 @@ def main(argv=None, defaults=None):
             explicit_keys=explicit_keys(args, recipe),
         )
         return result.exit_code
+    except KeyboardInterrupt:
+        message = ('Interrupted. Files already reported as saved are complete. If the next run names an '
+                   'unfinished .gf-publish journal, pass it to --recover-publication.')
+        if parser.json_errors:
+            print(BatchResult.from_items([], [message], 130, started, '--dry-run' in argv).to_json())
+        else:
+            print(message, file=sys.stderr)
+        return 130
     except CLIUsageError as exc:
         print(BatchResult.from_items([], [str(exc)], 2, started, '--dry-run' in argv).to_json())
         return 2
